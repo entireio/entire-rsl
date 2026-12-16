@@ -15,6 +15,7 @@ import (
 	"github.com/entireio/entire-rsl/internal/store"
 	"github.com/entireio/entire-rsl/internal/testutil"
 	"github.com/gittuf/gittuf/pkg/githash"
+	"github.com/gittuf/gittuf/pkg/gitinterface"
 	"github.com/gittuf/gittuf/pkg/gitstore"
 	gogit "github.com/go-git/go-git/v6"
 	"github.com/stretchr/testify/assert"
@@ -432,6 +433,88 @@ func TestMovedAnnotatedTagVerifiesEveryEntry(t *testing.T) {
 	require.NotNil(t, res.Checked)
 	assert.Equal(t, 2, res.Checked.Count)
 	assert.Equal(t, CheckPass, checkByName(t, res, CheckTip).Status)
+}
+
+func TestTagsOnTreesAndBlobsVerify(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		annotated bool
+		tree      bool
+	}{
+		{name: "annotated tag on a blob", annotated: true},
+		{name: "annotated tag on a tree", annotated: true, tree: true},
+		{name: "lightweight tag on a blob"},
+		{name: "lightweight tag on a tree", tree: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := testutil.NewRepo(t)
+			r.Bootstrap()
+			target, err := r.Git.WriteBlob([]byte("tagged\n"))
+			require.NoError(t, err)
+			if tt.tree {
+				target, err = r.Git.WriteTree([]gitinterface.TreeEntry{gitinterface.NewEntryBlob("tagged.txt", target)})
+				require.NoError(t, err)
+			}
+			if tt.annotated {
+				out, err := exec.CommandContext(t.Context(), "git", "-C", r.Dir, "tag", "-a", "-m", tt.name, "v1", target.String()).CombinedOutput()
+				require.NoError(t, err, string(out))
+			} else {
+				r.SetRef("refs/tags/v1", target)
+			}
+			r.Record(r.Cluster, "refs/tags/v1", nil)
+
+			res := run(t.Context(), t, r.Dir, "refs/tags/v1", time.Minute)
+
+			assert.Equal(t, Verified, res.State, "%s: %v", res.Reason, res.Err)
+			assert.Equal(t, CheckPass, checkByName(t, res, CheckTip).Status)
+		})
+	}
+}
+
+func TestTipCheckOnATagMovedBetweenBlobs(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		local  string
+		state  State
+		status CheckStatus
+	}{
+		{name: "local at the tip", local: "second", state: Verified, status: CheckPass},
+		{name: "local at the earlier entry", local: "first", state: Verified, status: CheckBehind},
+		{name: "local at a blob the RSL never recorded", local: "unrecorded", state: Failed, status: CheckFail},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := testutil.NewRepo(t)
+			r.Bootstrap()
+			blobs := map[string]githash.Hash{}
+			for _, name := range []string{"first", "second", "unrecorded"} {
+				id, err := r.Git.WriteBlob([]byte(name + "\n"))
+				require.NoError(t, err)
+				blobs[name] = id
+			}
+			r.SetRef("refs/tags/v1", blobs["first"])
+			r.Record(r.Cluster, "refs/tags/v1", nil)
+			r.SetRef("refs/tags/v1", blobs["second"])
+			r.Record(r.Cluster, "refs/tags/v1", nil)
+			r.SetRef("refs/tags/v1", blobs[tt.local])
+
+			res := run(t.Context(), t, r.Dir, "refs/tags/v1", time.Minute)
+
+			assert.Equal(t, tt.state, res.State, "%s: %v", res.Reason, res.Err)
+			assert.Equal(t, tt.status, checkByName(t, res, CheckTip).Status)
+		})
+	}
 }
 
 func TestUnknownRootFailsVerification(t *testing.T) {

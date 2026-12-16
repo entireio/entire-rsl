@@ -17,6 +17,7 @@ import (
 	"github.com/gittuf/gittuf/pkg/gitstore"
 	"github.com/gittuf/gittuf/pkg/rsl"
 	gogit "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/plumbing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -190,6 +191,57 @@ func TestTagTargetAndSignatureOnTagObjects(t *testing.T) {
 	require.NoError(t, err)
 	_, _, err = got.GetObjectSignature(blob)
 	assert.ErrorIs(t, err, gitinterface.ErrNotCommitOrTag)
+}
+
+func TestTagTargetPeelsToTreesAndBlobs(t *testing.T) {
+	t.Parallel()
+
+	r := testutil.NewRepo(t)
+	commit := r.Commit("refs/heads/main", "tagged")
+	blob, err := r.Git.WriteBlob([]byte("tagged blob\n"))
+	require.NoError(t, err)
+	tree, err := r.Git.WriteTree([]gitinterface.TreeEntry{gitinterface.NewEntryBlob("tagged.txt", blob)})
+	require.NoError(t, err)
+
+	gitCmd(t, r.Dir, "tag", "-a", "-m", "on a blob", "blob", blob.String())
+	gitCmd(t, r.Dir, "tag", "-a", "-m", "on a tree", "tree", tree.String())
+	gitCmd(t, r.Dir, "tag", "-a", "-m", "chained", "blob-chain", "blob")
+
+	tagID := func(name string) githash.Hash {
+		id, err := r.Git.GetReference("refs/tags/" + name)
+		require.NoError(t, err)
+		return id
+	}
+
+	tests := []struct {
+		name string
+		id   githash.Hash
+		want githash.Hash
+	}{
+		{name: "tag on a blob", id: tagID("blob"), want: blob},
+		{name: "tag on a tree", id: tagID("tree"), want: tree},
+		{name: "chained tag on a blob", id: tagID("blob-chain"), want: blob},
+		{name: "blob", id: blob, want: blob},
+		{name: "tree", id: tree, want: tree},
+		{name: "commit", id: commit, want: commit},
+	}
+
+	got := open(t, r.Dir)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			wantTarget, wantErr := r.Git.GetTagTarget(tt.id)
+			gotTarget, gotErr := got.GetTagTarget(tt.id)
+			requireSame(t, "GetTagTarget", wantTarget, wantErr, gotTarget, gotErr)
+			assert.Equal(t, tt.want, gotTarget)
+		})
+	}
+
+	missing, err := githash.NewHash(strings.Repeat("ab", 20))
+	require.NoError(t, err)
+	_, err = got.GetTagTarget(missing)
+	assert.ErrorIs(t, err, plumbing.ErrObjectNotFound)
 }
 
 func TestFilePathsChangedByMergeMatchesGitinterface(t *testing.T) {
