@@ -203,21 +203,6 @@ func TestErrorsAreNeverVerified(t *testing.T) {
 		assert.Equal(t, Error, res.State)
 		assert.Contains(t, res.Reason, "incomplete")
 	})
-
-	t.Run("missing local tag", func(t *testing.T) {
-		t.Parallel()
-
-		r := testutil.NewRepo(t)
-		r.Bootstrap()
-		c := r.Commit("refs/heads/main", "only")
-		r.SetRef("refs/tags/v1", c)
-		r.Record(r.Cluster, "refs/tags/v1", nil)
-		require.NoError(t, r.Git.DeleteReference("refs/tags/v1"))
-
-		res := run(t.Context(), t, r.Dir, "refs/tags/v1", time.Minute)
-
-		assert.NotEqual(t, Verified, res.State)
-	})
 }
 
 func removeLooseObject(t *testing.T, dir, id string) {
@@ -344,6 +329,48 @@ func TestMissingLocalRefSkipsTheTipCheck(t *testing.T) {
 
 	assert.Equal(t, Verified, res.State, res.Reason)
 	assert.Equal(t, CheckSkip, checkByName(t, res, CheckTip).Status)
+}
+
+func TestMissingLocalTagVerifiesFromTheRSL(t *testing.T) {
+	t.Parallel()
+
+	r := testutil.NewRepo(t)
+	r.Bootstrap()
+	c := r.Commit("refs/heads/main", "only")
+	r.SetRef("refs/tags/v1", c)
+	r.Record(r.Cluster, "refs/tags/v1", nil)
+	require.NoError(t, r.Git.DeleteReference("refs/tags/v1"))
+
+	res := run(t.Context(), t, r.Dir, "refs/tags/v1", time.Minute)
+
+	assert.Equal(t, Verified, res.State, res.Reason)
+	assert.Equal(t, c, res.ExpectedTip)
+	assert.Equal(t, CheckSkip, checkByName(t, res, CheckTip).Status)
+}
+
+func TestMovedAnnotatedTagVerifiesEveryEntry(t *testing.T) {
+	t.Parallel()
+
+	r := testutil.NewRepo(t)
+	r.Bootstrap()
+	first := r.Commit("refs/heads/main", "first")
+	_, err := r.Git.TagUsingSpecificKey(first, "v1", "first", r.Cluster.PEM)
+	require.NoError(t, err)
+	r.Record(r.Cluster, "refs/tags/v1", nil)
+
+	second := r.Commit("refs/heads/main", "second")
+	require.NoError(t, r.Git.DeleteReference("refs/tags/v1"))
+	moved, err := r.Git.TagUsingSpecificKey(second, "v1", "second", r.Cluster.PEM)
+	require.NoError(t, err)
+	r.Record(r.Cluster, "refs/tags/v1", nil)
+
+	res := run(t.Context(), t, r.Dir, "refs/tags/v1", time.Minute)
+
+	assert.Equal(t, Verified, res.State, res.Reason)
+	assert.Equal(t, moved, res.ExpectedTip)
+	require.NotNil(t, res.Checked)
+	assert.Equal(t, 2, res.Checked.Count)
+	assert.Equal(t, CheckPass, checkByName(t, res, CheckTip).Status)
 }
 
 func TestUnknownRootFailsVerification(t *testing.T) {
