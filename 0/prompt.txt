@@ -1,0 +1,160 @@
+Bump the additional dependencies: 
+
+<pasted_content id="a4a9">
+Vulnerability #1: GO-2026-7052
+    Excessive CPU usage in ReverseProxy when forwarding many trailers in
+    net/http/httputil
+  More info: https://pkg.go.dev/vuln/GO-2026-7052
+  Standard library
+    Found in: net/http/internal/http2@go1.27.4
+    Fixed in: net/http/internal/http2@go1.27.5
+    Example traces found:
+      #1: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.NetHTTPClientConn.Close
+      #2: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.NetHTTPClientConn.Close
+      #3: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.NetHTTPClientConn.RoundTrip
+      #4: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.NetHTTPClientConn.RoundTrip
+      #5: cmd/entire-rsl/main.go:56:50: entire.run calls cobra.Command.ExecuteContext, which eventually calls http2.Server.GracefulShutdown
+      #6: cmd/entire-rsl/main.go:56:50: entire.run calls cobra.Command.ExecuteContext, which eventually calls http2.Server.GracefulShutdown
+      #7: internal/store/store.go:401:41: store.Store.GetObjectSignature calls filesystem.ObjectStorage.EncodedObject, which eventually calls http2.Server.ServeConn
+      #8: internal/store/store.go:401:41: store.Store.GetObjectSignature calls filesystem.ObjectStorage.EncodedObject, which eventually calls http2.Server.ServeConn
+      #9: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.AddConn
+      #10: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.AddConn
+      #11: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.CloseIdleConnections
+      #12: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.CloseIdleConnections
+      #13: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.NewClientConn
+      #14: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.NewClientConn
+      #15: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.RoundTrip
+      #16: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.RoundTrip
+      #17: internal/gitcli/fetch.go:173:15: gitcli.Git.SyncGittufRefs calls fmt.Fprintf, which eventually calls http2.bufferedWriterTimeoutWriter.Write
+      #18: internal/gitcli/fetch.go:173:15: gitcli.Git.SyncGittufRefs calls fmt.Fprintf, which eventually calls http2.bufferedWriterTimeoutWriter.Write
+      #19: internal/gitcli/fetch.go:173:15: gitcli.Git.SyncGittufRefs calls fmt.Fprintf, which eventually calls http2.chunkWriter.Write
+      #20: internal/gitcli/fetch.go:173:15: gitcli.Git.SyncGittufRefs calls fmt.Fprintf, which eventually calls http2.chunkWriter.Write
+      #21: cmd/entire-rsl/cli/errors.go:74:65: cli.Report calls azidentity.AuthenticationFailedError.Error, which eventually calls http2.gzipReader.Close
+      #22: cmd/entire-rsl/cli/errors.go:74:65: cli.Report calls azidentity.AuthenticationFailedError.Error, which eventually calls http2.gzipReader.Close
+      #23: internal/store/store.go:207:25: store.Store.ReadBlob calls io.ReadAll, which calls http2.gzipReader.Read
+      #24: internal/store/store.go:207:25: store.Store.ReadBlob calls io.ReadAll, which calls http2.gzipReader.Read
+      #25: cmd/entire-rsl/cli/errors.go:74:65: cli.Report calls azidentity.AuthenticationFailedError.Error, which eventually calls http2.requestBody.Close
+      #26: cmd/entire-rsl/cli/errors.go:74:65: cli.Report calls azidentity.AuthenticationFailedError.Error, which eventually calls http2.requestBody.Close
+      #27: cmd/entire-rsl/cli/errors.go:57:15: cli.Report calls fmt.Fprintln, which calls http2.responseWriter.Write
+      #28: cmd/entire-rsl/cli/errors.go:57:15: cli.Report calls fmt.Fprintln, which calls http2.responseWriter.Write
+      #29: cmd/entire-rsl/cli/errors.go:74:65: cli.Report calls multierr.multiError.Error, which eventually calls http2.responseWriter.WriteHeader
+      #30: cmd/entire-rsl/cli/errors.go:74:65: cli.Report calls multierr.multiError.Error, which eventually calls http2.responseWriter.WriteHeader
+      #31: internal/store/store.go:207:25: store.Store.ReadBlob calls io.ReadAll, which eventually calls http2.responseWriter.WriteString
+      #32: internal/store/store.go:207:25: store.Store.ReadBlob calls io.ReadAll, which eventually calls http2.responseWriter.WriteString
+      #33: store.Store.GetPathIDInTree calls strings.splitSeq, which eventually calls http2.responseWriterState.declareTrailer
+      #34: store.Store.GetPathIDInTree calls strings.splitSeq, which eventually calls http2.responseWriterState.declareTrailer
+      #35: internal/gitcli/fetch.go:173:15: gitcli.Git.SyncGittufRefs calls fmt.Fprintf, which eventually calls http2.stickyErrWriter.Write
+      #36: internal/gitcli/fetch.go:173:15: gitcli.Git.SyncGittufRefs calls fmt.Fprintf, which eventually calls http2.stickyErrWriter.Write
+      #37: cmd/entire-rsl/cli/errors.go:74:65: cli.Report calls azidentity.AuthenticationFailedError.Error, which eventually calls http2.transportResponseBody.Close
+      #38: cmd/entire-rsl/cli/errors.go:74:65: cli.Report calls azidentity.AuthenticationFailedError.Error, which eventually calls http2.transportResponseBody.Close
+      #39: internal/store/store.go:207:25: store.Store.ReadBlob calls io.ReadAll, which calls http2.transportResponseBody.Read
+      #40: internal/store/store.go:207:25: store.Store.ReadBlob calls io.ReadAll, which calls http2.transportResponseBody.Read
+      #41: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls httputil.DumpRequestOut
+      #42: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls httputil.DumpRequestOut
+      #43: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls httputil.DumpResponse
+      #44: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls httputil.DumpResponse
+
+Vulnerability #2: GO-2026-7051
+    Excessive CPU consumption in IDNA processing in net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-7051
+  Standard library
+    Found in: net/http@go1.27.4
+    Fixed in: net/http@go1.27.5
+    Example traces found:
+      #1: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Client.Do
+      #2: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Client.Do
+      #3: internal/gitcli/fetch.go:173:15: gitcli.Git.SyncGittufRefs calls fmt.Fprintf, which eventually calls http.Client.PostForm
+      #4: internal/gitcli/fetch.go:173:15: gitcli.Git.SyncGittufRefs calls fmt.Fprintf, which eventually calls http.Client.PostForm
+      #5: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Request.Write
+      #6: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Request.Write
+      #7: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Transport.CloseIdleConnections
+      #8: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Transport.CloseIdleConnections
+      #9: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Transport.RoundTrip
+      #10: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Transport.RoundTrip
+      #11: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.NetHTTPClientConn.RoundTrip
+      #12: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.NetHTTPClientConn.RoundTrip
+      #13: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.AddConn
+      #14: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.AddConn
+      #15: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.RoundTrip
+      #16: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http2.Transport.RoundTrip
+      #17: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls httpcommon.EncodeHeaders
+      #18: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls httpcommon.EncodeHeaders
+
+Vulnerability #3: GO-2026-7049
+    HTTPS proxy HTTP/2 connection pooled under target authority in net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-7049
+  Standard library
+    Found in: net/http@go1.27.4
+    Fixed in: net/http@go1.27.5
+    Example traces found:
+      #1: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Client.Do
+      #2: internal/gitcli/fetch.go:173:15: gitcli.Git.SyncGittufRefs calls fmt.Fprintf, which eventually calls http.Client.PostForm
+      #3: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Transport.CloseIdleConnections
+      #4: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls http.Transport.RoundTrip
+
+Vulnerability #4: GO-2026-7039
+    Small field names can pin large Content-Disposition headers in memory in
+    mime/multipart
+  More info: https://pkg.go.dev/vuln/GO-2026-7039
+  Standard library
+    Found in: mime/multipart@go1.27.4
+    Fixed in: mime/multipart@go1.27.5
+    Example traces found:
+      #1: internal/store/store.go:401:41: store.Store.GetObjectSignature calls filesystem.ObjectStorage.EncodedObject, which eventually calls multipart.Reader.ReadForm
+
+Vulnerability #5: GO-2026-7038
+    Excessive memory consumption from unused JSON errors in decoding in
+    encoding/json
+  More info: https://pkg.go.dev/vuln/GO-2026-7038
+  Standard library
+    Found in: encoding/json@go1.27.4
+    Fixed in: encoding/json@go1.27.5
+    Example traces found:
+      #1: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls json.Decoder.Decode
+      #2: internal/store/cache.go:80:15: store.cache.shallowOnce calls sync.Once.Do, which eventually calls json.Decoder.Decode
+      #3: internal/testutil/testutil.go:215:34: testutil.Repo.Bootstrap calls gittuf.AuthorPolicy, which eventually calls json.Marshal
+      #4: internal/testutil/testutil.go:215:34: testutil.Repo.Bootstrap calls gittuf.AuthorPolicy, which eventually calls json.Marshal
+      #5: cmd/entire-rsl/cli/errors.go:74:65: cli.Report calls googleapi.Error.Error, which eventually calls json.MarshalEncode
+      #6: cmd/entire-rsl/cli/errors.go:74:65: cli.Report calls googleapi.Error.Error, which eventually calls json.MarshalEncode
+      #7: internal/testutil/testutil.go:215:34: testutil.Repo.Bootstrap calls gittuf.AuthorPolicy, which eventually calls json.Unmarshal
+      #8: internal/testutil/testutil.go:215:34: testutil.Repo.Bootstrap calls gittuf.AuthorPolicy, which eventually calls json.Unmarshal
+      #9: internal/testutil/testutil.go:215:34: testutil.Repo.Bootstrap calls gittuf.AuthorPolicy, which eventually calls json.Unmarshal
+      #10: internal/testutil/testutil.go:215:34: testutil.Repo.Bootstrap calls gittuf.AuthorPolicy, which eventually calls json.Unmarshal
+
+Vulnerability #6: GO-2026-7037
+    Excessive allocations in media type parsing in net/http, net/http/httputil,
+    and mime/multipart
+  More info: https://pkg.go.dev/vuln/GO-2026-7037
+  Standard library
+    Found in: net/http@go1.27.4
+    Fixed in: net/http@go1.27.5
+    Example traces found:
+      #1: internal/store/store.go:401:41: store.Store.GetObjectSignature calls filesystem.ObjectStorage.EncodedObject, which eventually calls http.Request.FormValue
+      #2: internal/store/store.go:401:41: store.Store.GetObjectSignature calls filesystem.ObjectStorage.EncodedObject, which eventually calls http.Request.ParseForm
+      #3: internal/store/store.go:401:41: store.Store.GetObjectSignature calls filesystem.ObjectStorage.EncodedObject, which eventually calls http.Request.PostFormValue
+      #4: internal/store/store.go:401:41: store.Store.GetObjectSignature calls filesystem.ObjectStorage.EncodedObject, which eventually calls multipart.Reader.ReadForm
+
+Your code is affected by 6 vulnerabilities from the Go standard library.
+This scan found no other vulnerabilities in packages you import or modules you
+require.
+Use '-show verbose' for more details.
+</pasted_content id="a4a9">
+
+---
+
+go ahead
+
+---
+
+then fix the issue on the windows build:
+
+
+<pasted_content id="a4a9">
+Run jdx/mise-action@f10502fc09dadecfefb962fff68ce77213930204
+Restoring mise cache
+Setup mise
+  Using curl to download mise
+  C:\Windows\system32\curl.exe -fsSL https://github.com/jdx/mise/releases/download/v2026.12.10/mise-v2026.12.10-windows-x64.zip --output C:\Users\RUNNER~1\AppData\Local\Temp\mise-action-zv8He2\mise-v2026.12.10-windows-x64.zip
+  Verified mise-v2026.12.10-windows-x64.zip against signed checksums
+  Error: Unable to locate executable file: unzip. Please verify either the file path exists or the file can be found within a directory specified by the PATH environment variable. Also verify the file has a valid extension for an executable file.
+</pasted_content id="a4a9">
