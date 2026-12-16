@@ -1,0 +1,17 @@
+update the test now that the tag works as intented:
+
+
+<pasted_content id="a4a9">
+--- FAIL: TestErrorsAreNeverVerified (0.00s)
+    --- FAIL: TestErrorsAreNeverVerified/missing_local_tag (0.46s)
+        verify_test.go:219: 
+                Error Trace:    /home/runner/work/entire-rsl/entire-rsl/internal/verify/verify_test.go:219
+                Error:          Should not be: "verified"
+                Test:           TestErrorsAreNeverVerified/missing_local_tag
+FAIL
+FAIL    github.com/entireio/entire-rsl/internal/verify    6.722s
+</pasted_content id="a4a9">
+
+---
+
+commit as part of the bumps, as the bump fixed the issue
