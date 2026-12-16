@@ -26,6 +26,7 @@ import (
 	"github.com/go-git/go-git/v6/plumbing/filemode"
 	"github.com/go-git/go-git/v6/plumbing/format/config"
 	"github.com/go-git/go-git/v6/plumbing/object"
+	"github.com/go-git/go-git/v6/plumbing/storer"
 	"github.com/go-git/go-git/v6/storage/filesystem"
 	"github.com/go-git/go-git/v6/storage/memory"
 )
@@ -44,7 +45,15 @@ var (
 	// HEAD or a full refs/ name. gitinterface accepts revision expressions
 	// there, but gittuf only passes full names.
 	ErrNotFullReference = errors.New("not a full reference name")
+
+	// ErrTagChainTooLong is returned when a tag chain is longer than
+	// GetTagTarget follows.
+	ErrTagChainTooLong = errors.New("tag chain is longer than entire-rsl follows")
 )
+
+// maxTagChain caps the tags GetTagTarget peels. Git produces no chain this
+// long.
+const maxTagChain = 16
 
 // Size caps for objects read into memory. RSL entries, policy commits and tag
 // objects are small, and policy metadata blobs are kilobytes, so the caps sit
@@ -354,28 +363,31 @@ func (s *Store) GetPathIDInTree(treeID githash.Hash, treePath string) (githash.H
 	return current, nil
 }
 
-// GetTagTarget peels chained tags down to a commit, as gitinterface's
-// rev-list -n 1 does.
+// GetTagTarget peels chained tags down to the first object that is not a
+// tag: a commit, a tree or a blob. An object that is not a tag resolves to
+// itself, as gitinterface's rev-parse <id>^{} does. Only object headers are
+// read to tell the types apart, so a tag on a large blob is not inflated.
 func (s *Store) GetTagTarget(tagID githash.Hash) (githash.Hash, error) {
 	id, err := toGoGit(tagID)
 	if err != nil {
 		return s.ZeroHash(), err
 	}
 
-	// A tag chain longer than this is not something git produces.
-	for range 16 {
+	for range maxTagChain {
+		typ, err := storer.EncodedObjectType(s.repo.Storer, id)
+		if err != nil {
+			return s.ZeroHash(), &ObjectError{Op: opReadObject, ID: id.String(), Err: err}
+		}
+		if typ != plumbing.TagObject {
+			return fromGoGit(id)
+		}
 		tag, err := s.tagObject(id)
 		if err != nil {
-			break
+			return s.ZeroHash(), err
 		}
 		id = tag.Target
 	}
-
-	commit, err := s.commitObject(id)
-	if err != nil {
-		return s.ZeroHash(), err
-	}
-	return fromGoGit(commit.Hash)
+	return s.ZeroHash(), &ObjectError{Op: "peel tag", ID: tagID.String(), Err: ErrTagChainTooLong}
 }
 
 // GetObjectSignature returns the signed payload and detached signature of a
