@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.7-nightly.202612050615.a1966955a.0.20261207235829-a1a0aeee4a4c",
+  "checkpoint_id": "01M9ZTN8EVWWXYHY9ZVH1EVX3A",
+  "session_id": "fcb1c1c0-7c58-46cd-aacf-76fcd4e4a8d2",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-16T16:23:41.044198615Z",
+  "branch": "bump-deps",
+  "checkpoints_count": 4,
+  "save_step_count": 1,
+  "files_touched": [
+    "internal/store/store.go",
+    "internal/store/store_test.go"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "169903bd17e9",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 2,
+    "cache_creation_tokens": 541,
+    "cache_read_tokens": 146058,
+    "output_tokens": 532,
+    "api_call_count": 1
+  },
+  "session_token_usage": {
+    "input_tokens": 134,
+    "cache_creation_tokens": 125539,
+    "cache_read_tokens": 7178727,
+    "output_tokens": 30817,
+    "api_call_count": 67
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 5
+  }
+}
