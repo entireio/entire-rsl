@@ -1,0 +1,15 @@
+Review the comments in https://github.com/entireio/entire-rsl/pull/14
+
+Propose an improve pr title/desc
+
+---
+
+Ensure we have new tests for both behaviour changes
+
+---
+
+What about the tree/blob tags? We need a test for them
+
+---
+
+go ahead
