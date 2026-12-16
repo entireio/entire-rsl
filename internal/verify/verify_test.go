@@ -348,6 +348,67 @@ func TestMissingLocalTagVerifiesFromTheRSL(t *testing.T) {
 	assert.Equal(t, CheckSkip, checkByName(t, res, CheckTip).Status)
 }
 
+func TestAnnotatedTagSignatureIsIgnored(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		tag  func(r *testutil.Repo, target githash.Hash) githash.Hash
+	}{
+		{
+			name: "unsigned",
+			tag: func(r *testutil.Repo, target githash.Hash) githash.Hash {
+				out, err := exec.CommandContext(t.Context(), "git", "-C", r.Dir, "tag", "-a", "-m", "unsigned", "v1", target.String()).CombinedOutput()
+				require.NoError(t, err, string(out))
+				id, err := r.Git.GetReference("refs/tags/v1")
+				require.NoError(t, err)
+				return id
+			},
+		},
+		{
+			name: "signed by a key outside the policy",
+			tag: func(r *testutil.Repo, target githash.Hash) githash.Hash {
+				id, err := r.Git.TagUsingSpecificKey(target, "v1", "rogue", r.Rogue.PEM)
+				require.NoError(t, err)
+				return id
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := testutil.NewRepo(t)
+			r.Bootstrap()
+			c := r.Commit("refs/heads/main", "only")
+			tag := tt.tag(r, c)
+			r.Record(r.Cluster, "refs/tags/v1", nil)
+
+			res := run(t.Context(), t, r.Dir, "refs/tags/v1", time.Minute)
+
+			assert.Equal(t, Verified, res.State, res.Reason)
+			assert.Equal(t, tag, res.ExpectedTip)
+			assert.Equal(t, CheckPass, checkByName(t, res, CheckTip).Status)
+		})
+	}
+}
+
+func TestTagSignatureDoesNotStandInForTheRSLEntry(t *testing.T) {
+	t.Parallel()
+
+	r := testutil.NewRepo(t)
+	r.Bootstrap()
+	c := r.Commit("refs/heads/main", "only")
+	_, err := r.Git.TagUsingSpecificKey(c, "v1", "cluster", r.Cluster.PEM)
+	require.NoError(t, err)
+	r.Record(r.Rogue, "refs/tags/v1", nil)
+
+	res := run(t.Context(), t, r.Dir, "refs/tags/v1", time.Minute)
+
+	assert.Equal(t, Failed, res.State, res.Reason)
+}
+
 func TestMovedAnnotatedTagVerifiesEveryEntry(t *testing.T) {
 	t.Parallel()
 
