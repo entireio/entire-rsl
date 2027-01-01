@@ -127,7 +127,7 @@ Copy entireio/cli’s choices unless a row below says otherwise. Values were rea
 | Area | entire-rsl uses | Source in entireio/cli |
 | --- | --- | --- |
 | Go | `go 1.27.3` in `go.mod`, same in `mise.toml` (latest stable today) | `go.mod`, `mise.toml` |
-| License | MIT, “Copyright (c) 2026 Entire Inc.” | `LICENSE` |
+| License | MIT, “Copyright (c) 2027 Entire Inc.” | `LICENSE` |
 | Dependency licenses | Same `.allowed-licenses` list; gittuf is Apache-2.0, which is allowed | `.allowed-licenses`, `license-check.yml` |
 | CLI framework | `github.com/spf13/cobra` v1.10.2; `charm.land/lipgloss/v2` only if styling is needed | `go.mod` |
 | Tests | `testify`, `gotestsum`, `t.Parallel()` everywhere, isolated temp repos | `CLAUDE.md` Test safety |
